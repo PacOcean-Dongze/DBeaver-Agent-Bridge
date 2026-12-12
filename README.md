@@ -4,14 +4,34 @@
 
 **[下载 Windows 源码包](https://github.com/PacOcean-Dongze/DBeaver-Agent-Bridge/archive/refs/heads/main.zip)** · Windows 10/11 x64 · 需联网安装 · 不含数据库服务器、客户端或任何预设密码
 
-## 三分钟体验
+## 先选一个客户端
 
-1. 解压全部文件到普通本地目录。先检查代码，再双击 **install.cmd**。安装程序寻找 Python 3.13，缺少时尝试通过 WinGet 安装，然后创建独立环境、安装锁定版本的依赖并运行自检。没有 WinGet 时请先安装 [Python 3.13 x64](https://www.python.org/downloads/windows/)。
-2. 可输入 dbeaver.exe 的完整路径。只体验示例时，路径和连接编号都按回车。安装过程会创建本地 SQLite 样例 demo。
-3. 核对向导列出的客户端编号，例如输入 123 注册 WorkBuddy、Gemini CLI、Codex。选 0 仅导出。重启客户端，在客户端内按需启用 MCP。
-4. 发送「请用 dbeaver_bridge 的 query 工具查询 demo 的 sales 表，按 region 汇总 amount。」预期华东 170、华南 80。
+下载上方 ZIP，右键 **全部解压**，再打开对应目录双击 **setup.cmd**。不要在压缩包内运行。第一次需要联网，已有 Python 3.13 x64 时会直接使用，否则尝试 WinGet。缺少 WinGet 时可先从 [Python 官网](https://www.python.org/downloads/windows/) 安装 3.13 x64。
 
-以后双击 **configure.cmd** 可新增连接或更换配置。每个人只需在自己的电脑上填写自己的连接信息。数据库权限、驱动兼容性和企业客户端策略仍由本机环境决定。
+| 客户端 | 独立安装入口 | 教程 |
+| --- | --- | --- |
+| WorkBuddy | `agents\WorkBuddy\setup.cmd` | [安装、验收与排错](agents/WorkBuddy/README.md) |
+| Codex | agents\Codex\setup.cmd | [Codex](agents/Codex/README.md) |
+| Gemini CLI | agents\Gemini-CLI\setup.cmd | [Gemini CLI](agents/Gemini-CLI/README.md) |
+| CodeBuddy IDE | agents\CodeBuddy\setup.cmd | [CodeBuddy IDE](agents/CodeBuddy/README.md) |
+| 泛微 Xiaoe.AI | agents\Xiaoe-AI\setup.cmd | [手动接入条件](agents/Xiaoe-AI/README.md) |
+
+每个入口只处理所选客户端。根目录 install.cmd 提供等效的单选菜单，无需再跑一遍。客户端共用同一个本机 MCP、连接列表与权限。安装成功后完全退出客户端，重新打开并新建对话。
+
+> 请用 dbeaver_bridge 实际查询 demo 中的 sales 表，按 region 汇总 amount，展示调用结果和 SQL。
+
+预期为华东 170、华南 80。demo 只使用三行模拟数据。Skill 提供工具选择与结果核对指引，MCP 负责执行。可单独查看 [SKILL.md](skills/dbeaver-agent-bridge/SKILL.md)。
+
+## 再接入真实数据库
+
+1. 双击根目录 **configure.cmd**。要在编辑器中查看 SQL 时输入 dbeaver.exe 完整路径，只需直连可回车跳过。
+2. 按下表选数据库，输入自定义别名，如 shop。填服务器、端口、库名、低权限账号和密码。密码只在本机输入，没有回显。只有在数据库已强制只读时才建议开启自动查询。默认关闭写入。
+3. 看到连接成功后，回车结束添加。让智能体调用 connections，然后用 catalog 列出 shop 的表。原生模式按下节选择 7，使用 dbeaver_tools。
+4. **check.cmd** 读取配置并通过 stdio 实测示例查询，不会替你登录客户端。**http.cmd** 仅供需要本机 HTTP 的客户端使用。
+
+## 旧版路径错误
+
+若出现 Actual environment location 或找不到指定路径，请重新下载新版并解压到新文件夹。新版将运行环境和配置放在 %USERPROFILE%\.dbeaver-agent-bridge 下，避开 Microsoft Store 对 LocalAppData 的重定向。无需手动删除旧环境。首次部署会尝试导入当前 Python 可见的旧版 profiles.json，并在更新匹配的旧注册时备份。若旧配置因商店隔离不可见，请重新添加连接。重复运行相同入口会复用环境及配置。
 
 ## 两种接法
 
@@ -33,17 +53,9 @@
 
 先用低权限账号连接。直连向导使用驱动默认网络设置，面向本机或已受保护的连接。尚未提供远程证书、钱包、域登录和 SSH 隧道配置。请勿直接在公网开放数据库端口。
 
-## 智能体设置
+## 手动导入和排错
 
-所有注册的客户端共享本机同一份连接列表。只向可信客户端开放。自动合并前会备份已有配置，同名冲突、带注释 JSON 或格式不兼容时请手动导入。手动配置文件位于 **%LOCALAPPDATA%\\DBeaverAgentBridge\\mcp.json**。使用其中 dbeaver_bridge 的 command 和 args，传输类型为 stdio。
-
-| 客户端 | 接入方式 |
-| --- | --- |
-| [WorkBuddy](https://open.workbuddy.cn/docs/connector) | 选 1 写入 ~/.workbuddy/mcp.json。如版本使用连接器界面，在自定义连接器中导入上面的 stdio 命令。 |
-| [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | 选 2 合并 ~/.gemini/settings.json，重启后用 /mcp 检查。Gemini 网页端不在此范围内。 |
-| [Codex](https://developers.openai.com/codex/mcp/) | 选 3 合并 CODEX_HOME 或 ~/.codex 下的 config.toml。可运行 codex mcp get dbeaver_bridge。 |
-| CodeBuddy IDE | 选 4 合并 ~/.codebuddy/mcp.json。 |
-| [泛微 Xiaoe.AI](https://xiaoe.ai/) 及其他客户端 | 先看所在版本、租户是否开放自定义 MCP。支持本机 stdio 时导入 mcp.json。支持本机 Streamable HTTP 和请求头时按下节配置。未确认 Xiaoe.AI 有通用本地配置路径，未自动写入。 |
+通用配置位于 %USERPROFILE%\.dbeaver-agent-bridge\mcp.json。合并已有客户端配置前会备份。文件含注释或同名自定义配置冲突时，保留原文件，手动复制通用配置中的 command 和 args。不要把 profiles.json 上传给客户端或发布到 GitHub。
 
 ### 仅需要 HTTP 时
 

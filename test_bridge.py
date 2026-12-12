@@ -6,7 +6,7 @@ import bridge as b
 import setup_bridge as setup
 
 async def check(tmp):
-    b.ROOT=tmp/"DBeaverAgentBridge"
+    b.ROOT=tmp/".dbeaver-agent-bridge"
     b.ROOT.mkdir()
     b.CONFIG=b.ROOT/"profiles.json"
     demo=setup.demo()
@@ -30,7 +30,7 @@ async def check(tmp):
         except ValueError:
             continue
         raise AssertionError(sql)
-    server=StdioServerParameters(command=sys.executable,args=["-X","utf8",b.__file__],env={"LOCALAPPDATA":str(tmp)})
+    server=StdioServerParameters(command=sys.executable,args=["-X","utf8",b.__file__],env={"USERPROFILE":str(tmp)})
     async with stdio_client(server) as streams, ClientSession(*streams) as client:
         await client.initialize()
         assert len((await client.list_tools()).tools)==8

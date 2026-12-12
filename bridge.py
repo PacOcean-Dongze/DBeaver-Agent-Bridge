@@ -10,7 +10,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server.fastmcp import FastMCP
 
-ROOT = Path(os.environ["LOCALAPPDATA"]) / "DBeaverAgentBridge"
+ROOT = Path.home() / ".dbeaver-agent-bridge"
 CONFIG = ROOT / "profiles.json"
 DRIVERS = {"mysql":("mysql+pymysql",3306),"mariadb":("mariadb+pymysql",3306),
            "postgres":("postgresql+psycopg",5432),"mssql":("mssql+pymssql",1433),

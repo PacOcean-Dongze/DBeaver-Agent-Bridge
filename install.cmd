@@ -1,33 +1,53 @@
 @echo off
-setlocal
-cd /d "%~dp0"
+setlocal DisableDelayedExpansion
 chcp 65001 >nul
-set "BASE=%LOCALAPPDATA%\DBeaverAgentBridge"
+pushd "%~dp0" || exit /b 1
+set "BASE=%USERPROFILE%\.dbeaver-agent-bridge"
 set "PY=%BASE%\venv\Scripts\python.exe"
-if exist "%PY%" goto deps
-py -3.13 -V >nul 2>&1
+set "TARGET=%~1"
+if not defined TARGET set "TARGET=menu"
+set "STAGE=Python 3.13 x64"
+echo [1/4] %STAGE%
+echo "%BASE%"
+if exist "%PY%" (
+    "%PY%" -c "import sys,struct,pip;assert sys.version_info[:2]==(3,13) and struct.calcsize('P')==8" >nul 2>&1
+    if not errorlevel 1 goto deps
+)
+py -3.13 -c "import struct;assert struct.calcsize('P')==8" >nul 2>&1
 if not errorlevel 1 (
     py -3.13 -m venv "%BASE%\venv" || goto fail
     goto deps
 )
-python -c "import sys;assert sys.version_info[:2]==(3,13)" >nul 2>&1
+python -c "import sys,struct;assert sys.version_info[:2]==(3,13) and struct.calcsize('P')==8" >nul 2>&1
 if not errorlevel 1 (
     python -m venv "%BASE%\venv" || goto fail
     goto deps
 )
 if exist "%LocalAppData%\Programs\Python\Python313\python.exe" goto create
-echo Python 3.13 x64 is needed. Installing via Windows Package Manager...
+echo Installing Python via WinGet...
 winget install -e --id Python.Python.3.13 --scope user --architecture x64 --source winget || goto fail
 :create
+if not exist "%LocalAppData%\Programs\Python\Python313\python.exe" goto fail
 "%LocalAppData%\Programs\Python\Python313\python.exe" -m venv "%BASE%\venv" || goto fail
 :deps
-"%PY%" -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.txt || goto fail
+if not exist "%PY%" (
+    echo 找不到解释器 "%PY%"。请检查用户目录写入权限。
+    goto fail
+)
+set "STAGE=Python dependencies"
+echo [2/4] %STAGE%
+"%PY%" -m pip install -q --disable-pip-version-check --only-binary=:all: -r requirements.txt || goto fail
+set "STAGE=MCP self-test"
+echo [3/4] %STAGE%
 "%PY%" -X utf8 test_bridge.py || goto fail
-"%PY%" -X utf8 setup_bridge.py || goto fail
-echo Setup finished. Restart your agent.
+set "STAGE=Agent setup"
+echo [4/4] %STAGE%
+"%PY%" -X utf8 setup_bridge.py "%TARGET%" || goto fail
+popd
 pause
 exit /b 0
 :fail
-echo Setup failed. Check network, Python 3.13 x64 and the message above.
+echo 安装失败，出错阶段为 %STAGE%。请查看上方具体错误。
+popd
 pause
 exit /b 1
