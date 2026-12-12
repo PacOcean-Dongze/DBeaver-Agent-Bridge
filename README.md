@@ -4,6 +4,12 @@
 
 **[下载 Windows 源码包](https://github.com/PacOcean-Dongze/DBeaver-Agent-Bridge/archive/refs/heads/main.zip)** · Windows 10/11 x64 · 需联网安装 · 不含数据库服务器、客户端或任何预设密码
 
+## 想用真实规模的模拟数据练习？
+
+[下载 MySQL 模拟库](https://github.com/PacOcean-Dongze/DBeaver-Agent-Bridge/raw/refs/heads/main/examples/biz_report/biz_report_demo.zip) · [DBeaver 导入教程和三组 SQL 练习](examples/biz_report/README.md)
+
+解压后在 DBeaver 的 MySQL 连接中执行整个 biz_report_demo.sql。它会新建 biz_report_demo，含 20 张表、7 个视图和 30 家门店的销售数据。若同名库已存在，请先换新库名。只体验 SQLite 示例时可跳过此步。
+
 ## 先选一个客户端
 
 下载上方 ZIP，右键 **全部解压**，再打开对应目录双击 **setup.cmd**。不要在压缩包内运行。第一次需要联网，已有 Python 3.13 x64 时会直接使用，否则尝试 WinGet。缺少 WinGet 时可先从 [Python 官网](https://www.python.org/downloads/windows/) 安装 3.13 x64。

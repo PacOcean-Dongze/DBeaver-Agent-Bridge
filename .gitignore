@@ -16,3 +16,6 @@ profiles.json
 mcp.json
 settings.json
 config.toml
+!examples/biz_report/biz_report_demo.zip
+!examples/biz_report/check.sql
+!examples/biz_report/practice.sql
