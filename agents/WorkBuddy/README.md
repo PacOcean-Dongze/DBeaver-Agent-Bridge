@@ -2,7 +2,7 @@
 
 请先[下载完整 ZIP](https://github.com/PacOcean-Dongze/DBeaver-Agent-Bridge/archive/refs/heads/main.zip)，全部解压，再打开 agents 下的 WorkBuddy 文件夹。仅复制 setup.cmd 无法安装。
 
-1. 双击本目录的 **setup.cmd**。看到“8 个 MCP 工具 | 华东 170，华南 80”后关闭窗口。无需再运行 install.cmd 或 http.cmd。
+1. 双击本目录的 **setup.cmd**。看到“14 个 MCP 工具 | 华东 170，华南 80”后关闭窗口。无需再运行 install.cmd 或 http.cmd。
 2. 安装程序会合并 `%USERPROFILE%\.workbuddy\mcp.json`，并安装 `.workbuddy\skills\dbeaver-agent-bridge\SKILL.md`。已有其他 MCP 设置不变。
 3. 从系统托盘完全退出 WorkBuddy，再打开并新建对话。在“专家·技能·连接器”中检查 dbeaver_bridge，如提示授权，请核对本机程序路径。
 4. 如果版本没有自动加载该文件，打开“连接器 → 自定义连接器”，选择本机 stdio。打开 `%USERPROFILE%\.dbeaver-agent-bridge\mcp.json`，按界面要求导入 JSON 或填写 dbeaver_bridge 下的 command 和 args。参数依次是 -X、utf8 和 bridge.py 绝对路径。若版本不支持自定义连接器，请联系管理员。参考 [WorkBuddy 连接器](https://open.workbuddy.cn/docs/connector)。

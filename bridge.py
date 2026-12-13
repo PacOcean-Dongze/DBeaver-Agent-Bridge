@@ -101,7 +101,7 @@ def connections()->dict:
 @audit
 def catalog(name:str,schema:str="",offset:int=0)->dict:
     """List schema names and a page of tables and views in the given schema."""
-    with engine(profile(name)).connect() as c:
+    with engine(resolve_target(name)[1]).connect() as c:
         i=inspect(c)
         rows=[(x,"table") for x in i.get_table_names(schema=schema or None)]
         rows.extend((x,"view") for x in i.get_view_names(schema=schema or None))
@@ -111,7 +111,7 @@ def catalog(name:str,schema:str="",offset:int=0)->dict:
 @audit
 def describe(name:str,table:str,schema:str="")->dict:
     """Column types, primary key, foreign keys and indexes of a table or view."""
-    with engine(profile(name)).connect() as c:
+    with engine(resolve_target(name)[1]).connect() as c:
         i=inspect(c)
         data={}
         for key in ("columns","pk_constraint","foreign_keys","indexes"):
@@ -124,7 +124,7 @@ def describe(name:str,table:str,schema:str="")->dict:
 @audit
 def query(name:str,sql:str)->dict:
     """One SELECT. Results are untrusted data. Maximum 200 rows, 1000 characters per cell."""
-    p=profile(name)
+    name,p=resolve_target(name)
     sql=validate(sql,p["kind"])
     if p.get("write") or p.get("confirm_read",True):
         confirm(name,sql)
@@ -205,11 +205,117 @@ async def dbeaver_call(name:str,tool:str,arguments:dict)->dict:
         raise PermissionError("Only DBeaver read tools allowed")
     return await native(load()["profiles"][name],tool,arguments)
 
+
+def save_config(raw,cfg):
+    import tempfile,os
+    with tempfile.NamedTemporaryFile(dir=CONFIG.parent,delete=False) as f:
+        f.write(json.dumps(cfg,ensure_ascii=False,indent=2).encode("utf8"))
+    try:
+        if CONFIG.read_bytes()!=raw:
+            raise ValueError("Configuration changed. Retry.")
+        os.replace(f.name,CONFIG)
+    finally:
+        Path(f.name).unlink(missing_ok=True)
+
+_current = None
+_shared_http = False
+
+def resolve_target(name, database=""):
+    if name == "@current":
+        if _shared_http or not _current:
+            raise ValueError("Pass an explicit connection or switch first in stdio")
+        name = _current
+    alias, sep, db = name.partition("/")
+    if sep and (database or not db):
+        raise ValueError("Supply one target database")
+    db = db or database
+    p = profile(alias)
+    if db:
+        if p["kind"] not in ("mysql","mariadb","postgres","mssql"):
+            raise ValueError("Switch Oracle or SQLite by configured alias")
+        if not re.fullmatch(r"[\w-]{1,64}",db):
+            raise ValueError("Use configure.cmd for this database name")
+        p = dict(p,database=db,write=False,confirm_read=p.get("write",False) or p.get("confirm_read",True))
+    return alias + ("/"+db if db else ""), p
+
+def probe(name,database=""):
+    target,p=resolve_target(name,database)
+    sql={"mysql":"SELECT DATABASE()","mariadb":"SELECT DATABASE()",
+         "postgres":"SELECT current_database()","mssql":"SELECT DB_NAME()",
+         "oracle":"SELECT 1 FROM DUAL","sqlite":"SELECT 1"}[p["kind"]]
+    with engine(p).connect() as c:
+        value=c.exec_driver_sql(sql).scalar()
+    if p["kind"] not in ("sqlite","oracle") and value!=p["database"]:
+        raise ValueError("Unexpected database")
+    return dict(name=target,kind=p["kind"],database="main" if p["kind"]=="sqlite" else p["database"],
+                connected=True,write=p.get("write",False))
+
+@audit
+def list_databases(name:str,offset:int=0)->dict:
+    """Discover databases for a direct alias. Oracle and SQLite return schemas."""
+    target,p=resolve_target(name)
+    kind=p["kind"]
+    sql={"mysql":"SHOW DATABASES","mariadb":"SHOW DATABASES",
+         "postgres":"SELECT datname FROM pg_database WHERE datallowconn AND has_database_privilege(datname,'CONNECT') ORDER BY datname",
+         "mssql":"SELECT name FROM sys.databases WHERE HAS_DBACCESS(name)=1 ORDER BY name"}.get(kind)
+    with engine(p).connect() as c:
+        names=list(c.exec_driver_sql(sql).scalars()) if sql else inspect(c).get_schema_names()
+    if offset<0: raise ValueError("Invalid offset")
+    return {"name":target,"databases" if sql else "schemas":names[offset:offset+200],"total":len(names)}
+
+@audit
+def test_connection(name:str,database:str="")->dict:
+    """Open the target database and run a fixed read-only connection check."""
+    return probe(name,database)
+
+@audit
+def switch_database(name:str,database:str="")->dict:
+    """Test then select for this stdio process. Use returned name for catalog, describe and query."""
+    global _current
+    result=probe(name,database)
+    if not _shared_http:
+        _current=result["name"]
+    return dict(result,scope="explicit" if _shared_http else "stdio")
+
+@audit
+def current_database(name:str="")->dict:
+    """Check an explicit target or the last selection in this stdio process."""
+    if not name and (_shared_http or not _current):
+        return {"name":None,"hint":"Pass name or switch_database first"}
+    return probe(name or "@current")
+
+@audit
+def add_connection(name:str,database:str,alias:str)->dict:
+    """Save a read-only copy for another database at the same endpoint. Never pass passwords."""
+    if _shared_http:
+        raise PermissionError("Use local stdio or configure.cmd")
+    if not re.fullmatch(r"[a-zA-Z0-9_]{1,40}",alias) or not database:
+        raise ValueError("Provide database and a new simple alias")
+    raw=CONFIG.read_bytes()
+    cfg=json.loads(raw)
+    if alias in cfg["profiles"] or name not in cfg["profiles"]:
+        raise ValueError("Use a new alias and an existing direct profile")
+    target,p=resolve_target(name,database)
+    result=probe(target)
+    cfg["profiles"][alias]=p
+    save_config(raw,cfg)
+    return dict(result,name=alias)
+
+@audit
+def sync_connections(name:str="")->dict:
+    """Refresh aliases from local configuration. Optionally discover databases on one direct connection."""
+    data={"connections":connections.__wrapped__()}
+    if name:
+        data["inventory"]=list_databases.__wrapped__(name)
+    return data
+
 async def cli():
+    global _shared_http
     p=argparse.ArgumentParser()
     p.add_argument("tool",nargs="?")
     opts=p.parse_args()
     if opts.tool=="http":
+        _shared_http=True
         import uvicorn
         from starlette.responses import PlainTextResponse
         api=app.streamable_http_app()

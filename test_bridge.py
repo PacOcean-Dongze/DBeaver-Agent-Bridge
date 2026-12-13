@@ -33,8 +33,17 @@ async def check(tmp):
     server=StdioServerParameters(command=sys.executable,args=["-X","utf8",b.__file__],env={"USERPROFILE":str(tmp)})
     async with stdio_client(server) as streams, ClientSession(*streams) as client:
         await client.initialize()
-        assert len((await client.list_tools()).tools)==8
-        for tool,args,expect in [("connections",{},"demo"),("catalog",{"name":"demo"},"sales"),
+        assert len((await client.list_tools()).tools)==14
+        for tool,args,expect in [("connections",{},"demo"),
+            ("current_database",{},"hint"),
+            ("list_databases",{"name":"demo"},"main"),
+            ("test_connection",{"name":"demo"},"connected"),
+            ("switch_database",{"name":"demo"},"stdio"),
+            ("switch_database",{"name":"demo","database":"other"},None),
+            ("current_database",{},"demo"),
+            ("sync_connections",{"name":"demo"},"schemas"),
+            ("add_connection",{"name":"demo","database":"other","alias":"demo"},None),
+            ("query",{"name":"@current","sql":"SELECT SUM(amount) FROM sales"},"250"),("catalog",{"name":"demo"},"sales"),
             ("describe",{"name":"demo","table":"sales"},"amount"),
             ("query",{"name":"demo","sql":"SELECT SUM(amount) AS total FROM sales"},"250"),
             ("write_sql",{"name":"demo","sql":"INSERT INTO sales VALUES (4,'test',1)"},None),

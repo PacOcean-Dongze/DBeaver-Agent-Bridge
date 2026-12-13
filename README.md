@@ -4,6 +4,29 @@
 
 **[下载 Windows 源码包](https://github.com/PacOcean-Dongze/DBeaver-Agent-Bridge/archive/refs/heads/main.zip)** · Windows 10/11 x64 · 需联网安装 · 不含数据库服务器、客户端或任何预设密码
 
+## 直接在 WorkBuddy、Codex 或 Gemini CLI 切换数据库
+
+> 使用 dbeaver_bridge 列出 MySQL 连接可访问的数据库，切换到 world，列出表并用 city 查询人口最多的十座城市。只查询，不写入。
+
+这里的 MySQL 是本机连接别名，world 是同一服务器上的数据库名。先调用 connections 核对别名。仅切库无需运行 configure.cmd。新服务器、新账号或新密码请用 configure.cmd 在本机配置，不要把密码发给智能体。
+
+| 工具 | 示例参数 | 结果 |
+|---|---|---|
+| list_databases | `{"name":"MySQL"}` | 列出可发现的库，每页 200 个，支持 offset |
+| test_connection | `{"name":"MySQL","database":"world"}` | 用现有登录实际连接并核对库名 |
+| switch_database | `{"name":"MySQL","database":"world"}` | 成功后返回 MySQL/world，原配置保持不变 |
+| current_database | `{}` | 核对本进程选择，或传 name 验证明确目标 |
+| add_connection | `{"name":"MySQL","database":"world","alias":"world_read"}` | 本机 stdio 验证后保存只读别名，复制本机加密凭据与确认规则，原账号换密码后需更新副本 |
+| sync_connections | `{"name":"MySQL"}` | 重读本机连接配置，传 name 时同时刷新库清单 |
+
+把返回的 name 原样用于 catalog、describe、query。例如 `{"name":"MySQL/world","sql":"SELECT Name, Population FROM city ORDER BY Population DESC LIMIT 10"}`。切回原库时调用 switch_database 并仅传 name 为 MySQL。保留已有 SQL 审批。临时跨库目标只读，write_sql 仍须指定已开启写入的原始别名。切换默认库不会限制账号已有权限。
+
+MySQL、MariaDB、PostgreSQL、SQL Server 可切换同一服务器的库。Oracle、SQLite 列出 schema，切服务或文件请使用其他已配置别名。复杂库名使用配置向导。DBeaver 原生模式继续用 dbeaver_tools 和 dbeaver_call。本功能不会修改 DBeaver 编辑器的连接或同步密码到其他应用。
+
+stdio 可临时用 @current，重启后清空。多个对话可能复用一个进程，建议始终传明确目标。HTTP 服务仅使用明确目标，不共享当前库，也不能用 add_connection。
+
+已有用户请下载新版，完整解压并重新运行对应客户端的 setup.cmd，然后重启客户端。单纯切库无需重装。
+
 ## 想用真实规模的模拟数据练习？
 
 [下载 MySQL 模拟库](https://github.com/PacOcean-Dongze/DBeaver-Agent-Bridge/raw/refs/heads/main/examples/biz_report/biz_report_demo.zip) · [DBeaver 导入教程和三组 SQL 练习](examples/biz_report/README.md)
